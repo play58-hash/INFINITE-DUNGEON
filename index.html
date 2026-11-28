@@ -587,6 +587,7 @@ dialog.guide-dlg { width: min(920px, calc(100vw - 24px)); }
 .craft-fold > summary::-webkit-details-marker { display: none; }
 .craft-fold > summary::before { content: "▸"; color: var(--primary); transition: transform .15s; display: inline-block; }
 .craft-fold[open] > summary::before { transform: rotate(90deg); }
+.cat-chip.gd-fame-chip { color: var(--accent-text); background: color-mix(in srgb, var(--accent-text) 12%, transparent); font-size: 12px; padding: 1px 8px; }
 .inv-find { display: flex; gap: 8px; }
 .inv-find input { flex: 1 1 auto; min-width: 0; }
 .inv-find select { flex: 0 0 auto; width: auto; }
@@ -7768,6 +7769,7 @@ async function openGuildDetail(id, d, reload) {
     h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px" },
       h("span", { class: "gdot big lead", style: `background:${x.color}`, "aria-hidden": "true" }),
       h("span", { class: "cat-chip" }, GUILD_MODE[x.join_mode]),
+      x.fame_level ? h("span", { class: "cat-chip gd-fame-chip" }, `명성 Lv.${x.fame_level}`) : null,
       h("span", { class: "hint" }, `${x.size}/20명 · 길드장 ${x.master || "-"}`)),
     x.intro ? h("p", { class: "hint", style: "margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere" }, x.intro) : null,
     h("p", { class: "panel-title", style: "margin:14px 0 6px" }, "상세 설명", x.description_at ? h("span", { class: "hint", style: "font-weight:500" }, ` · ${fmtWhen(x.description_at)} 수정`) : null),
@@ -7829,6 +7831,7 @@ function guildSearchBox(d, reload) {
     h("span", { class: "gdot big", style: `background:${x.color}`, "aria-hidden": "true" }),
     h("div", { class: "fr-main" },
       h("div", {}, h("button", { type: "button", class: "hunter-link", onclick: () => openGuildDetail(x.id, d, reload) }, x.name),
+        x.fame_level ? h("span", { class: "cat-chip gd-fame-chip", style: "margin-left:8px" }, `명성 Lv.${x.fame_level}`) : null,
         h("span", { class: "hint", style: "margin-left:8px;font-size:13px" }, `${x.size}/20명`),
         x.master ? h("span", { class: "hint gd-master", style: "margin-left:8px;font-size:13px" }, `길드장 ${x.master}`) : null),
       x.desc1 || x.intro ? h("div", { class: "hint gd-desc1" }, x.desc1 || x.intro) : null),
@@ -7949,7 +7952,7 @@ function myGuildPanel(d, reload) {
       h("button", { class: "btn ghost small", type: "button", onclick: async () => { if (await guildRun("guild_review", { p_id: a.id, p_accept: false }, "가입 신청을 거절했습니다.")) reload(); } }, "거절")))) : null;
   return h("div", { class: "fr-list my-guild", "data-tour": "gd-mine" },
     h("p", { class: "panel-title" }, h("span", { class: "gdot big lead", style: `background:${g.color}`, "aria-hidden": "true" }), g.name,
-      h("span", { class: "hint", style: "font-weight:500" }, ` · ${g.size}/${d.max}명 · ${GUILD_MODE[g.join_mode]}`)),
+      h("span", { class: "hint", style: "font-weight:500" }, ` · 명성 Lv.${g.fame_level || 1} · ${g.size}/${d.max}명 · ${GUILD_MODE[g.join_mode]}`)),
     h("p", { class: "hint", style: "margin:0 0 8px;white-space:pre-wrap" }, g.intro || "소개가 없습니다."),
     h("div", { style: "display:flex;gap:12px;flex-wrap:wrap;margin:0 0 10px" },
       ms ? h("button", { class: "link-btn", type: "button", onclick: async () => {
@@ -10002,7 +10005,7 @@ async function loadAll() {
 
 /* ===== 새 버전 알림 =====
    올린 index.html이 바뀌면(브라우저·GitHub Pages가 예전 파일을 들고 있어도) 새로고침을 권한다. 올릴 때마다 BUILD를 바꾼다. */
-const BUILD = "2026-11-28-2250";
+const BUILD = "2026-11-28-2300";
 let buildNoticed = false, buildTag = null;
 async function checkBuild() {
   if (buildNoticed || document.hidden) return;
