@@ -7656,7 +7656,8 @@ function guildFameBox(g) {
       h("b", { class: "home-big", style: "font-size:22px" }, `Lv.${lv}`)),
     h("div", { class: "bar", style: "margin:8px 0 4px" }, h("i", { style: `width:${pct}%` })),
     h("p", { class: "hint", style: "margin:0;font-size:13px" }, `명성 ${f.toLocaleString()} · 다음 레벨까지 ${Math.max(0, Math.ceil(next - f)).toLocaleString()}`),
-    h("p", { class: "hint", style: "margin:6px 0 0;font-size:13px" }, "길드원이 무한 던전 · 지역 안정화 · 레이드 개인 도전 · 레이드 토벌에 참여할 때마다 쌓입니다. 길드원 3명 이상이 함께하면 1.5배가 됩니다."));
+    h("p", { class: "hint", style: "margin:6px 0 0;font-size:13px" }, "길드원이 무한 던전 · 지역 안정화 · 레이드 개인 도전 · 레이드 토벌에 참여할 때마다 쌓입니다. 길드원 3명 이상이 함께하면 1.5배가 됩니다."),
+    h("p", { class: "hint", style: "margin:4px 0 0;font-size:13px" }, `공용 창고: 메헨 ${fmtMh(50000 * (1 + Math.floor(lv / 10)))} · 아이템 ${20 + 5 * Math.floor(lv / 10)}종류 (명성 Lv.${(Math.floor(lv / 10) + 1) * 10}부터 +50,000 Mh · +5종류)`));
 }
 // 공용 창고: 길드원 누구나 넣고 뺄 수 있다. 메헨 5만 · 20종류까지, 최근 30건 기록
 async function guildBankBox(box, st) {
@@ -7717,7 +7718,7 @@ async function guildBankBox(box, st) {
       h("span", { class: "hint", style: "font-size:12px;flex:none" }, fmtWhen(l.at))))
       : [h("p", { class: "hint", style: "margin:0" }, "아직 내역이 없습니다.")]));
   box.replaceChildren(
-    h("p", { class: "hint", style: "margin:0 0 10px" }, `길드원 누구나 자유롭게 넣고 꺼낼 수 있는 창고입니다. 메헨은 ${fmtMh(capCur)}까지, 아이템은 ${capKinds}종류까지 보관할 수 있습니다(장비는 하나가 한 종류).`),
+    h("p", { class: "hint", style: "margin:0 0 10px" }, `길드원 누구나 자유롭게 넣고 꺼낼 수 있는 창고입니다. 메헨은 ${fmtMh(capCur)}까지, 아이템은 ${capKinds}종류까지 보관할 수 있습니다(장비는 하나가 한 종류). 길드 명성 Lv.${st.cap.next_level || 10}이 되면 메헨 +50,000 Mh · 아이템 +5종류로 늘어납니다.`),
     curBox, itemBox, putBox, logBox);
 }
 // 길드 색 고르기: 기본 색 12개 + 직접 고르기
@@ -8933,7 +8934,7 @@ const DOCS = {
 <p>길드 목록에서 길드 이름을 누르면 가입 방식, 소개, 상세 설명, 길드원을 확인할 수 있습니다. 길드장은 상세 설명(1,000자까지)을 써서 길드 공지로 쓸 수 있으며, 고치면 길드원에게 알림이 가고 길드 채팅 위쪽에도 고정됩니다.</p>
 <p>길드에 들어가 있다면 국제헌터연합의 길드 메뉴에서 [길드 정보 · 공용 창고 · 길드 찾기]를 이용할 수 있습니다.</p>
 <p><b>길드 명성</b>: 길드원이 무한 던전 · 지역 안정화 · 레이드 개인 도전 · 레이드 토벌에 참여할 때마다 명성이 쌓여 레벨이 오릅니다. 같은 파티나 토벌대에 길드원이 3명 이상 함께하면 1.5배로 쌓입니다. 길드 정보에서 길드 명성과 길드원별 명성을 확인할 수 있습니다.</p>
-<p><b>공용 창고</b>: 길드원 누구나 자유롭게 넣고 꺼낼 수 있는 창고입니다. 메헨은 50,000 Mh, 아이템은 20종류까지 보관할 수 있으며(장비는 하나가 한 종류), 보관과 찾기 내역은 최근 30건까지 확인할 수 있습니다. 장착 중인 장비와 잠근 아이템은 넣을 수 없으며, 길드가 해산되면 창고에 남은 것은 길드장에게 돌아갑니다.</p></div></details>
+<p><b>공용 창고</b>: 길드원 누구나 자유롭게 넣고 꺼낼 수 있는 창고입니다. 기본으로 메헨은 50,000 Mh, 아이템은 20종류까지 보관할 수 있으며(장비는 하나가 한 종류), 길드 명성 레벨 10마다 메헨 50,000 Mh와 아이템 5종류씩 보관 한도가 늘어납니다. 보관과 찾기 내역은 최근 30건까지 확인할 수 있습니다. 장착 중인 장비와 잠근 아이템은 넣을 수 없으며, 길드가 해산되면 창고에 남은 것은 길드장에게 돌아갑니다.</p></div></details>
 </section>
 <section class="card prose g-cat" id="g-inv" data-cat="inv">
 <h2 class="g-cat-title">인벤토리</h2>
@@ -10001,7 +10002,7 @@ async function loadAll() {
 
 /* ===== 새 버전 알림 =====
    올린 index.html이 바뀌면(브라우저·GitHub Pages가 예전 파일을 들고 있어도) 새로고침을 권한다. 올릴 때마다 BUILD를 바꾼다. */
-const BUILD = "2026-11-28-2240";
+const BUILD = "2026-11-28-2250";
 let buildNoticed = false, buildTag = null;
 async function checkBuild() {
   if (buildNoticed || document.hidden) return;
