@@ -4749,7 +4749,8 @@ function renderDungeonRun(body, first) {
         cur.speed > 1 ? h("span", { class: "badge", style: "margin-left:6px" }, `테스트 ${cur.speed}배`) : null),
       timeLeft),
     h("div", { class: "bar" }, bar),
-    stats, ptBox, rescueSlot, list, err, actions);
+    stats, ptBox, rescueSlot, list, err, actions,
+    h("div", { style: "margin-top:8px;text-align:right" }, saveLogBtn(() => saveLogTxt("무한던전", `무한 던전 ${pty ? "파티 " : ""}공략 기록`, infSummary(cur, pty), cur.events))));
   const loadRescue = () => miniCard("rescue", loadRescue).then(b => b && rescueSlot.replaceChildren(b));
   loadRescue();
   let runEff = null;
@@ -4832,7 +4833,7 @@ function renderDungeonRun(body, first) {
     stopDungeonTimers();
     await loadAll();
     renderHunter();
-    showReport(body, data);
+    showReport(body, data, cur);
   }
 
   paintStats(); paintLog(); paintActions(); tick();
@@ -4860,7 +4861,18 @@ function wallAdviceBox(w) {
         : `남은 스탯 포인트 ${w.points_left || 0} · 장비 강화나 더 좋은 장비로도 채울 수 있습니다.`) : null,
     best && w.points_left >= best.points ? h("button", { class: "btn small", type: "button", style: "margin-top:8px", onclick: openStats }, "스탯 포인트 분배하기") : null);
 }
-function showReport(body, r) {
+// 무한 던전 기록 파일 요약
+function infSummary(cur, pty, r) {
+  return [["활동", `무한 던전 ${cur.hours}시간 진입${pty ? ` · 파티 ${pty.size}명 (파티장 ${pty.leader})` : " · 혼자"}`],
+    ["헌터", state.profile?.codename], ["출발", cur.started_at ? new Date(cur.started_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : null],
+    ["최고 도달", `${(r || cur).reached}역`],
+    r ? ["얻은 가능성", `+${Number(r.pot).toLocaleString()}`] : ["가능성 (지금까지)", `+${Math.round(cur.pot * (cur.grade_mult || 1)).toLocaleString()}`],
+    r ? ["얻은 메헨", `+${Number(r.cur).toLocaleString()} Mh`] : ["메헨 (지금까지)", `+${Number(cur.cur || 0).toLocaleString()} Mh`],
+    r?.drops?.length ? ["획득한 아이템", r.drops.map(d => `${d.name} ×${d.qty}`).join(", ")] : null,
+    r ? ["사용한 소비 아이템", r.supplies_used?.length ? r.supplies_used.map(x => `${x.name} ${x.qty}개`).join(", ") : "없음"] : null,
+    r?.supplies_returned?.length ? ["돌려받은 보급품", r.supplies_returned.map(x => `${x.name} ${x.qty}개`).join(", ")] : null];
+}
+function showReport(body, r, run) {
   const lvUp = r.level_after > r.level_before, grUp = r.grade_after !== r.grade_before;
   const rows = [
     ["최고 도달", `${r.reached}역`],
@@ -4891,9 +4903,38 @@ function showReport(body, r) {
     "돌려받은 보급품: " + r.supplies_returned.map(x => `${x.name} ${x.qty}개`).join(", ")));
   if (r.points > 0) kids.push(h("button", { class: "btn ghost block", style: "margin-top:16px", type: "button", onclick: openStats }, "스탯 포인트 분배하기"));
   if (state.character && canPromote(state.character)) kids.push(h("button", { class: "btn ghost block", style: "margin-top:8px", type: "button", onclick: e => doPromote(e.currentTarget) }, `${nextGrade(state.character.grade)}급으로 승급하기`));
+  if (run?.events?.length) kids.push(saveLogBtn(() => saveLogTxt("무한던전", `무한 던전 ${run.party ? "파티 " : ""}공략 기록`, infSummary(run, run.party, r),
+    [...run.events, ...(r.push?.tried ? r.push.log.filter(e => e.type !== "enter") : [])]), true));
   kids.push(h("button", { class: "btn block", style: "margin-top:8px", type: "button", onclick: () => renderDungeon($("#main-pane")) }, "확인"));
   body.replaceChildren(...kids);
 }
+
+/* ===== 전투 기록 텍스트 파일로 저장 ===== */
+// kind: 파일 이름 앞말(무한던전 · 지역안정화 · 레이드), title: 첫 줄, summary: [이름, 값] 줄, events: [{at, text}]
+function saveLogTxt(kind, title, summary, events) {
+  const kst = iso => new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }).replace("T", " ");   // 2026-12-02 16:57:35
+  const lines = ["INFINITE DUNGEON — " + title, "=".repeat(40)];
+  for (const [k, v] of summary.filter(x => x && x[1] != null && x[1] !== "")) lines.push(`${k}: ${v}`);
+  if ((events || []).length) lines.push("", "[전투 기록]");
+  let day = "";
+  for (const e of events || []) {
+    if (!e?.text) continue;
+    const t = e.at ? kst(e.at) : "";
+    const d = t.slice(0, 10);
+    if (d && d !== day) { day = d; lines.push("", `— ${d} —`); }
+    lines.push(`${t ? t.slice(11, 19) + "  " : ""}${e.text}`);
+  }
+  lines.push("", `저장한 시각: ${kst(new Date().toISOString())} (한국 시간)`);
+  const first = (events || []).find(e => e?.at)?.at || new Date().toISOString();
+  const name = `${kind}_${kst(first).slice(0, 10)}_${state.profile?.codename || "헌터"}.txt`.replace(/[\\/:*?"<>|\s]+/g, "_");
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.style.display = "none";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`${name} 파일로 저장했습니다.`);
+}
+const saveLogBtn = (fn, block) => h("button", { class: `btn ghost${block ? " block" : " small"}`, type: "button", style: block ? "margin-top:8px" : null, onclick: fn }, "전투 기록 저장 (.txt)");
 
 /* ===== 진행 결과 공통 ===== */
 function progressRows(r) {
@@ -5238,7 +5279,8 @@ function renderRegionalRun(body, first) {
         cur.speed > 1 ? h("span", { class: "badge", style: "margin-left:6px" }, `테스트 ${cur.speed}배`) : null),
       timeLeft),
     h("div", { class: "bar" }, bar),
-    stats, ptBox, list, err, actions);
+    stats, ptBox, list, err, actions,
+    h("div", { style: "margin-top:8px;text-align:right" }, saveLogBtn(() => saveLogTxt("지역안정화", "지역 안정화 공략 기록", rgSummary(cur), cur.events))));
 
   function paintStats() {
     const last = [...cur.events].reverse().find(e => e.hp != null);
@@ -5302,7 +5344,7 @@ function renderRegionalRun(body, first) {
     stopDungeonTimers();
     await loadAll();
     renderHunter();
-    showRegionalReport(body, data);
+    showRegionalReport(body, data, cur);
   }
   paint(); tick();
   list.scrollTop = list.scrollHeight;
@@ -5310,7 +5352,19 @@ function renderRegionalRun(body, first) {
   if (!cur.returned) dgPoll = setTimeout(poll, cur.speed > 1 ? 2000 : 15000);
 }
 
-function showRegionalReport(body, r) {
+// 지역 안정화 기록 파일 요약
+function rgSummary(cur, r) {
+  const t = cur.target || {};
+  return [["활동", `지역 안정화 · ${t.grade}급 ${t.place || `${t.slot}번 던전`}${t.theme ? ` · ${t.theme}` : ""}`],
+    ["헌터", state.profile?.codename], t.party ? ["파티", `${t.party.names.join(", ")} (파티장 ${t.party.leader})`] : null,
+    ["출발", cur.started_at ? new Date(cur.started_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : null],
+    r ? ["결과", r.success ? "안정화 성공" : "공략 실패"] : null,
+    ["가능성", `+${Number((r || cur).pot || 0).toLocaleString()}`], ["메헨", `+${Number((r || cur).cur || 0).toLocaleString()} Mh`],
+    r?.drops?.length ? ["획득한 아이템", r.drops.map(d => `${d.name} ×${d.qty}`).join(", ")] : null,
+    r ? ["사용한 보급품", r.supplies_used?.length ? r.supplies_used.map(x => `${x.name} ${x.qty}개`).join(", ") : "없음"] : null,
+    r?.supplies_returned?.length ? ["돌려받은 보급품", r.supplies_returned.map(x => `${x.name} ${x.qty}개`).join(", ")] : null];
+}
+function showRegionalReport(body, r, run) {
   const { lvUp, grUp, rows } = progressRows(r);
   const kids = [
     h("h3", { class: "report-title" }, r.success
@@ -5334,6 +5388,7 @@ function showRegionalReport(body, r) {
   if (r.gate) kids.push(h("div", { class: "rg-notice mini-card", style: "margin-top:16px" },
     h("div", {}, h("b", {}, "작은 균열이 남았습니다"), h("p", { class: "hint", style: "margin:2px 0 0" }, "게이트 봉합으로 극소량의 가능성과 열매·청정수를 얻을 수 있습니다.")),
     h("button", { class: "btn small", type: "button", onclick: () => playGate() }, "게이트 봉합")));
+  if (run?.events?.length) kids.push(saveLogBtn(() => saveLogTxt("지역안정화", "지역 안정화 공략 기록", rgSummary(run, r), run.events), true));
   kids.push(h("button", { class: "btn block", style: "margin-top:8px", type: "button", onclick: () => renderRegional($("#main-pane")) }, "확인"));
   body.replaceChildren(...kids);
 }
@@ -6403,6 +6458,10 @@ async function openRaidRun(id) {
   const ev = v.log || [];
   kids.push(h("p", { class: "panel-title", style: "margin:14px 0 6px" }, "전투 기록"),
     h("ol", { class: "dg-log" }, ...ev.map(e => h("li", { class: `ev ev-${e.type}${e.boss ? " ev-boss" : ""}` }, h("time", {}, fmtTime(e.at)), h("span", {}, e.text)))));
+  if (ev.length) kids.push(h("div", { style: "margin-top:10px" }, saveLogBtn(() => saveLogTxt("레이드", `레이드 ${raid ? "토벌" : "개인 도전"} 기록`, [
+    ["활동", `레이드 ${raid ? "토벌" : "개인 도전"} · 보스 ${v.boss || ""}`], ["헌터", state.profile?.codename],
+    ["날짜", fmtKDay(v.started_at)], ["내가 보스에게 준 피해", fmtN(v.dmg)], raid ? ["토벌대 전체 피해", fmtN(v.total)] : null, ["기여도", fmtN(v.contrib)],
+    raid && v.members?.length ? ["토벌대", v.members.map((m, i) => `${i + 1}. ${m.name}${m.alive ? "" : "(쓰러짐)"} 피해 ${fmtN(m.dmg)}`).join(" / ")] : null], ev), true)));
   try { localStorage.setItem("id-raid-seen-run", String(v.id)); } catch {}
   info(raid ? "토벌 결과" : "개인 도전 결과", ...kids);
 }
@@ -6436,6 +6495,12 @@ async function openRaidFinal(week) {
   else kids.push(h("p", { class: "hint", style: "margin:12px 0 0" }, "이 레이드에는 참여하지 않았습니다."));
   if (f.ranking?.length) kids.push(h("p", { class: "panel-title", style: "margin:14px 0 6px" }, "기여도 순위"),
     h("ol", { class: "rd-rank" }, ...f.ranking.map(q => h("li", { class: q.me ? "me" : null }, h("span", { class: "rk" }, String(q.rank)), rdAvatar(q), hunterLink(q), h("span", {}, fmtN(q.contrib))))));
+  kids.push(h("div", { style: "margin-top:10px" }, saveLogBtn(() => saveLogTxt("레이드", "레이드 최종 결과", [
+    ["레이드", `${f.name || ""} · 보스 ${f.boss || ""}`], ["결과", f.success ? "토벌 성공" : "토벌 실패"],
+    ["준 피해 / 보스 체력", `${fmtN(f.dealt)} / ${fmtN(f.max_hp)}`], ["참여 헌터", `${f.participants || 0}명`],
+    m ? ["내 기여도", `${m.rank}위 · ${fmtN(Math.round(m.contrib))}`] : ["내 기여도", "참여하지 않음"],
+    m ? ["내 보상", `가능성 +${fmtN(m.pot)} · 메헨 +${fmtN(m.cur)} Mh${m.items?.length ? " · " + m.items.map(i => `${i.name} ×${i.qty}`).join(", ") : ""}`] : null,
+    f.ranking?.length ? ["기여도 순위", f.ranking.map(q => `${q.rank}. ${q.codename} ${fmtN(q.contrib)}`).join(" / ")] : null], []), true)));
   try { localStorage.setItem("id-raid-seen-final", String(f.id)); } catch {}
   info("레이드 최종 결과", ...kids);
 }
@@ -10005,7 +10070,7 @@ async function loadAll() {
 
 /* ===== 새 버전 알림 =====
    올린 index.html이 바뀌면(브라우저·GitHub Pages가 예전 파일을 들고 있어도) 새로고침을 권한다. 올릴 때마다 BUILD를 바꾼다. */
-const BUILD = "2026-11-28-2300";
+const BUILD = "2026-12-02-1745";
 let buildNoticed = false, buildTag = null;
 async function checkBuild() {
   if (buildNoticed || document.hidden) return;
